@@ -331,3 +331,81 @@ class Node709ScreenerEngine:
         return hits
 
 engine = Node709ScreenerEngine()
+
+# ---------- v9.8: Smart Money Concepts (FII/DII Proxy) ----------
+
+def detect_order_block(opens, highs, lows, closes, volumes):
+    """Detects Institutional Order Blocks (last opposite candle before strong move)"""
+    if len(closes) < 5: return None
+    # Bullish OB: Last red candle before a strong green breakout
+    for i in range(2, len(closes)-1):
+        if closes[i] < opens[i]: # Red candle
+            if closes[i+1] > opens[i+1] and closes[i+1] > highs[i-1]: # Strong green break
+                return {"type": "BULLISH_OB", "level": lows[i], "index": i}
+    # Bearish OB: Last green candle before strong red breakdown
+    for i in range(2, len(closes)-1):
+        if closes[i] > opens[i]: # Green candle
+            if closes[i+1] < opens[i+1] and closes[i+1] < lows[i-1]: # Strong red break
+                return {"type": "BEARISH_OB", "level": highs[i], "index": i}
+    return None
+
+def detect_volume_climax(highs, lows, closes, volumes):
+    """Detects FII/DII Climax (Volume > 3x average at key levels)"""
+    if len(volumes) < 20: return None
+    avg_vol = np.mean(volumes[-20:])
+    current_vol = volumes[-1]
+    if current_vol > (avg_vol * 3.0):
+        # Check if at high or low of range
+        range_high = np.max(highs[-20:])
+        range_low = np.min(lows[-20:])
+        if closes[-1] near range_low: # Simplified
+            return "BULLISH_CLIMAX"
+        elif closes[-1] near range_high:
+            return "BEARISH_CLIMAX"
+    return None
+
+# Register new strategies
+STRATEGY_REGISTRY_19.append(Strategy(
+    code="SMART_MONEY_OB", bucket="INTRADAY",
+    label="Smart Money Order Block Breakout", min_rvol=1.5
+))
+STRATEGY_REGISTRY_19.append(Strategy(
+    code="VOLUME_CLIMAX_REV", bucket="INTRADAY",
+    label="FII/DII Volume Climax Reversal", min_rvol=2.0
+))
+
+
+# ---------- v9.8: Smart Money (FII/DII Proxy) ----------
+def scan_smart_money(symbol, open_, high, low, close, volume, prev_close, now_ist):
+    hits = []
+    if len(close) < 20: return hits
+    
+    # 1. Volume Climax (FII Entry)
+    avg_vol = np.mean(volume[-20:])
+    if volume[-1] > (avg_vol * 2.5):
+        # Bullish Climax at support
+        if close[-1] > open_[-1] and low[-1] == np.min(low[-5:]):
+            hits.append(Hit(symbol, "VOLUME_CLIMAX_REV", "INTRADAY", "LONG", 
+                           close[-1], close[-1], low[-1]*0.99, close[-1]*1.02, 
+                           75, "FII buying climax at support"))
+        # Bearish Climax at resistance
+        elif close[-1] < open_[-1] and high[-1] == np.max(high[-5:]):
+            hits.append(Hit(symbol, "VOLUME_CLIMAX_REV", "INTRADAY", "SHORT", 
+                           close[-1], close[-1], high[-1]*1.01, close[-1]*0.98, 
+                           75, "FII selling climax at resistance"))
+    
+    # 2. Order Block Breakout
+    for i in range(5, len(close)-1):
+        # Bullish OB: Red candle followed by strong green break
+        if close[i] < open_[i] and close[i+1] > open_[i+1] and close[i+1] > high[i-1]:
+            if close[-1] > high[i]: # Price returned and broke OB
+                hits.append(Hit(symbol, "SMART_MONEY_OB", "INTRADAY", "LONG",
+                               close[-1], close[-1], low[i], high[i-1]*1.02,
+                               80, "Bullish Order Block retest & break"))
+                break
+    
+    return hits
+
+# Add to registry
+STRATEGY_REGISTRY_19.append(Strategy(code="SMART_MONEY_OB", bucket="INTRADAY", label="Smart Money Order Block", min_rvol=1.5))
+STRATEGY_REGISTRY_19.append(Strategy(code="VOLUME_CLIMAX_REV", bucket="INTRADAY", label="FII Volume Climax", min_rvol=2.0))
