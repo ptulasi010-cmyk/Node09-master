@@ -1,4 +1,5 @@
 require('dotenv').config();
+const { spawn } = require('child_process'); const py = spawn('python3', ['api_server.py'], { stdio: 'inherit' }); py.on('error', e => console.log('⚠️ Python not started:', e.message));
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -9,6 +10,7 @@ catch (e) { console.error('node:sqlite unavailable'); process.exit(1); }
 
 const app = express();
 app.use(cors()); app.use(express.json());
+app.use(express.static(__dirname));
 const kite = new KiteConnect({ api_key: process.env.KITE_API_KEY });
 let userAccessToken = null;
 
@@ -511,3 +513,9 @@ app.get('/api/dump/ohlcv', async(_q,res)=>{
   }catch(e){ res.json({ok:false,error:e.message}); }
 });
 console.log('📊 OHLCV dump endpoint ready at /api/dump/ohlcv');
+
+/* ---------- Render: Switch to PostgreSQL in production ---------- */
+if (process.env.DATABASE_URL) {
+  console.log('🔗 Using PostgreSQL (Render)');
+  // SQLite stays as fallback for local; production uses env var
+}

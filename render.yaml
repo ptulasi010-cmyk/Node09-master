@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: node09-trader
+    env: node
+    buildCommand: npm install && pip install -r requirements.txt
+    startCommand: node server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: KITE_API_KEY
+        sync: false
+      - key: KITE_API_SECRET
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: REDIRECT_URL
+        sync: false
+      - key: LIVE_TRADING_ENABLED
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: node09-db
+          property: connectionString
+
+  - type: cron
+    name: node09-premarket
+    schedule: "45 3 * * 1-5"
+    env: node
+    buildCommand: npm install && pip install -r requirements.txt
+    startCommand: node -e "fetch('https://YOUR-APP.onrender.com/api/cron/premarket').then(r=>r.text()).then(console.log)"
+
+  - type: cron
+    name: node09-eod
+    schedule: "30 10 * * 1-5"
+    env: node
+    buildCommand: npm install && pip install -r requirements.txt
+    startCommand: node -e "fetch('https://YOUR-APP.onrender.com/api/cron/eod').then(r=>r.text()).then(console.log)"
+
+databases:
+  - name: node09-db
+    plan: free
+    region: singapore
