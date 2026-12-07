@@ -435,3 +435,300 @@ async function liveTest(){if(!confirm('⚠️ Sends a REAL auto-cancelled order 
  const r=await fetch('/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol:'RELIANCE',seg:'intraday',side:'BUY',qty:1,price:0,mode:'LIVE_CONFIRMED'})});
  const d=await r.json(); alert(r.ok?('🔴 '+d.message):('✖ '+d.error)); await refreshAll();}
 </script>
+<script>
+/* ---------- v9.3: News, Screener, Strategies, 90-day Report ---------- */
+const IN = n => '₹'+Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+// Add nav buttons
+const nav=document.getElementById('nav');
+[['news','📰 News Feed'],['screener2','⌕ Live Screener'],['trades','📊 Open Trades'],['strats','🏆 Strategy Rank'],['report','📅 90-Day Report']].forEach(([id,label])=>{
+  const b=document.createElement('button'); b.dataset.view=id; b.innerHTML=label; nav.appendChild(b);
+});
+document.getElementById('navStratCount').textContent='19';
+
+// Capital display in topbar
+const capBadge=document.createElement('span'); capBadge.className='badge'; capBadge.innerHTML='CAPITAL <b id="capVal">₹1,00,00,000</b>';
+document.querySelector('.badges').insertBefore(capBadge, document.querySelector('.badges').firstChild);
+
+// --- NEWS VIEW ---
+const newsView=document.createElement('section'); newsView.className='view'; newsView.id='view-news';
+newsView.innerHTML='<div class="card"><h3>LIVE NEWS FEED · NSE/INDIA</h3><button class="btn" onclick="loadNews()">↻ Refresh</button><div id="newsList" style="margin-top:14px"></div></div>';
+document.querySelector('.main').appendChild(newsView);
+
+async function loadNews(){
+  const el=document.getElementById('newsList'); el.innerHTML='<div class="empty">Loading…</div>';
+  try{
+    const r=await(await fetch('/api/news')).json();
+    if(!r.ok) return el.innerHTML='<div class="empty">News fetch failed: '+r.error+'</div>';
+    el.innerHTML=r.items.map(i=>`<div style="padding:10px;border-bottom:1px solid var(--line)"><a href="${i.link}" target="_blank" style="color:var(--cyan);text-decoration:none;font-weight:600">${i.title}</a><div style="font-size:11px;color:var(--muted);margin-top:4px">${i.source} · ${new Date(i.pubDate).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</div></div>`).join('');
+  }catch(e){el.innerHTML='<div class="empty">Error: '+e.message+'</div>';}
+}
+
+// --- SCREENER VIEW ---
+const scrView=document.createElement('section'); scrView.className='view'; scrView.id='view-screener2';
+scrView.innerHTML='<div class="card"><h3>LIVE NSE SCREENER · 30 STOCKS</h3><button class="btn" onclick="loadScreener()">↻ Refresh</button><div id="scr2List" style="margin-top:14px"></div></div>';
+document.querySelector('.main').appendChild(scrView);
+
+async function loadScreener(){
+  const el=document.getElementById('scr2List'); el.innerHTML='<div class="empty">Loading live quotes…</div>';
+  try{
+    const r=await(await fetch('/api/screener')).json();
+    if(!r.ok) return el.innerHTML='<div class="empty">'+r.error+'</div>';
+    el.innerHTML='<table><tr><th>#</th><th>SYMBOL</th><th>LTP</th><th>CHG%</th><th>VOL</th><th>SIGNAL</th><th>SCORE</th><th></th></tr>'+
+      r.items.map((s,i)=>`<tr><td>${i+1}</td><td><b>${s.symbol}</b></td><td>${s.ltp.toFixed(2)}</td>
+       <td style="color:${s.dayPct>0?'var(--green)':'var(--red)'}">${s.dayPct}%</td><td>${(s.volume/1000).toFixed(0)}K</td>
+       <td style="color:${s.signal.includes('BUY')?'var(--green)':s.signal.includes('SELL')?'var(--red)':'var(--amber)'}">${s.signal}</td>
+       <td><b>${s.score}</b></td>
+       <td><button class="btn" style="padding:4px 8px;font-size:10px" onclick="openTradeFromScr('${s.symbol}',${s.ltp})">Trade</button></td></tr>`).join('')+'</table>';
+  }catch(e){el.innerHTML='<div class="empty">Error: '+e.message+'</div>';}
+}
+
+// --- TRADES VIEW ---
+const trView=document.createElement('section'); trView.className='view'; trView.id='view-trades';
+trView.innerHTML='<div class="card"><div class="ledger-head"><h3>OPEN TRADES</h3><button class="btn primary" onclick="openTradeModal()">+ Open Trade</button></div><div id="tradesList"></div></div>';
+document.querySelector('.main').appendChild(trView);
+
+function openTradeModal(){
+  const sym=prompt('Symbol (e.g. RELIANCE):'); if(!sym) return;
+  const seg=prompt('Segment (intraday/swing/options):','intraday'); if(!seg) return;
+  const side=prompt('Side (BUY/SELL):','BUY'); if(!side) return;
+  const qty=+prompt('Quantity:','10'); if(!qty) return;
+  const price=+prompt('Entry price:','0'); if(!price) return;
+  const strat=prompt('Strategy name (e.g. MOM-1, BREAKOUT, NEWS-PLAY):','Manual');
+  const notes=prompt('Notes (optional):','');
+  (async()=>{
+    const r=await(await fetch('/api/trades',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol:sym.toUpperCase(),seg,side,qty,entry_price:price,strategy:strat,notes})})).json();
+    alert(r.ok?'✓ Trade opened (ID '+r.id+')':'✖ '+r.error);
+    loadTrades(); refreshAll();
+  })();
+}
+function openTradeFromScr(sym,ltp){ openTradeModal(); /* prefill would need modal refactor; user types manually */ }
+
+async function loadTrades(){
+  const el=document.getElementById('tradesList');
+  const trades=await(await fetch('/api/trades')).json();
+  const open=trades.filter(t=>t.status==='OPEN');
+  if(!open.length) return el.innerHTML='<div class="empty">No open trades. Click "+ Open Trade".</div>';
+  el.innerHTML='<table><tr><th>ID</th><th>OPENED</th><th>SYMBOL</th><th>SEG</th><th>SIDE</th><th>QTY</th><th>ENTRY</th><th>STRATEGY</th><th>TCA</th><th></th></tr>'+
+    open.map(t=>`<tr><td>#${t.id}</td><td>${new Date(t.opened_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</td><td><b>${t.symbol}</b></td><td>${t.seg}</td>
+     <td style="color:${t.side==='BUY'?'var(--green)':'var(--red)'}">${t.side}</td><td>${t.qty}</td><td>${IN(t.entry_price)}</td><td>${t.strategy}</td><td>${IN(t.tca)}</td>
+     <td><button class="btn" style="padding:4px 8px;font-size:10px" onclick="exitTrade(${t.id},${t.entry_price})">Exit</button></td></tr>`).join('')+'</table>';
+}
+async function exitTrade(id,entry){
+  const price=+prompt('Exit price for trade #'+id+' (entry was ₹'+entry+'):','');
+  if(!price) return;
+  const r=await(await fetch('/api/trades/'+id+'/exit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({exit_price:price})})).json();
+  alert(r.ok?(`Trade closed: ${r.status}\nP&L: ${IN(r.pnl)}\nNew Capital: ${IN(r.newCapital)}`):'✖ '+r.error);
+  loadTrades(); refreshAll();
+}
+
+// --- STRATEGY RANK VIEW ---
+const stView=document.createElement('section'); stView.className='view'; stView.id='view-strats';
+stView.innerHTML='<div class="card"><h3>STRATEGY LEADERBOARD · LAST 90 DAYS</h3><button class="btn" onclick="loadStrats()">↻ Refresh</button><div id="stratRank" style="margin-top:14px"></div></div>';
+document.querySelector('.main').appendChild(stView);
+
+async function loadStrats(){
+  const el=document.getElementById('stratRank'); el.innerHTML='<div class="empty">Loading…</div>';
+  const r=await(await fetch('/api/strategies/rank')).json();
+  if(!r.strategies.length) return el.innerHTML='<div class="empty">No closed trades in last 90 days yet. Open and exit some trades to see rankings.</div>';
+  el.innerHTML='<table><tr><th>RANK</th><th>STRATEGY</th><th>TRADES</th><th>WINS</th><th>LOSSES</th><th>WIN%</th><th>TOTAL P&L</th><th>AVG</th><th>BEST</th><th>WORST</th><th>SCORE</th></tr>'+
+    r.strategies.map((s,i)=>`<tr><td><b style="color:${i<3?'var(--amber)':'var(--text)'}">#${i+1}</b></td><td><b>${s.strategy}</b></td><td>${s.total}</td>
+     <td style="color:var(--green)">${s.wins}</td><td style="color:var(--red)">${s.losses}</td><td>${s.winRate}%</td>
+     <td style="color:${s.total_pnl>=0?'var(--green)':'var(--red)'}">${IN(s.total_pnl)}</td><td>${IN(s.avg_pnl)}</td><td>${IN(s.best)}</td><td>${IN(s.worst)}</td>
+     <td><b style="color:var(--cyan)">${s.score}</b></td></tr>`).join('')+'</table>';
+}
+
+// --- 90-DAY REPORT VIEW ---
+const rpView=document.createElement('section'); rpView.className='view'; rpView.id='view-report';
+rpView.innerHTML='<div class="card"><h3>90-DAY PERFORMANCE REPORT</h3><button class="btn" onclick="loadReport()">↻ Refresh</button><div id="reportBody" style="margin-top:14px"></div></div>';
+document.querySelector('.main').appendChild(rpView);
+
+async function loadReport(){
+  const el=document.getElementById('reportBody'); el.innerHTML='<div class="empty">Loading…</div>';
+  const r=await(await fetch('/api/report/90day')).json();
+  el.innerHTML=`
+    <div class="kpis" style="margin-bottom:14px">
+      <div class="card"><label>STARTING CAPITAL</label><div class="big">${IN(r.startingCapital)}</div></div>
+      <div class="card"><label>CURRENT CAPITAL</label><div class="big ${r.totalPnl>=0?'pos':'neg'}">${IN(r.currentCapital)}</div></div>
+      <div class="card"><label>TOTAL P&L (90D)</label><div class="big ${r.totalPnl>=0?'pos':'neg'}">${r.totalPnl>=0?'+':''}${IN(r.totalPnl)}</div></div>
+    </div>
+    <div class="mini">
+      <div><label>TOTAL TRADES</label><b>${r.totalTrades}</b></div>
+      <div><label>CLOSED</label><b>${r.closed}</b></div>
+      <div><label>OPEN</label><b>${r.open}</b></div>
+      <div><label>WIN RATE</label><b>${r.winRate}%</b></div>
+      <div><label>WINS</label><b style="color:var(--green)">${r.wins}</b></div>
+      <div><label>LOSSES</label><b style="color:var(--red)">${r.losses}</b></div>
+    </div>
+    <h3 style="margin-top:20px">TRADE HISTORY</h3>
+    ${r.trades.length?('<table><tr><th>DATE</th><th>SYMBOL</th><th>SEG</th><th>SIDE</th><th>QTY</th><th>ENTRY</th><th>EXIT</th><th>STRATEGY</th><th>P&L</th><th>STATUS</th></tr>'+
+      r.trades.map(t=>`<tr><td>${new Date(t.opened_at).toLocaleDateString('en-GB')}</td><td><b>${t.symbol}</b></td><td>${t.seg}</td>
+       <td style="color:${t.side==='BUY'?'var(--green)':'var(--red)'}">${t.side}</td><td>${t.qty}</td><td>${IN(t.entry_price)}</td>
+       <td>${t.exit_price?IN(t.exit_price):'—'}</td><td>${t.strategy}</td>
+       <td style="color:${(t.pnl||0)>=0?'var(--green)':'var(--red)'}">${t.pnl?IN(t.pnl):'—'}</td>
+       <td>${t.status}</td></tr>`).join('')+'</table>'):'<div class="empty">No trades in last 90 days.</div>'}
+  `;
+}
+
+// Hook into nav click handler
+const origNavClick = document.getElementById('nav').onclick;
+document.getElementById('nav').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  const v=b.dataset.view;
+  const view=document.getElementById('view-'+v); if(view) view.classList.add('active');
+  if(v==='news') loadNews();
+  if(v==='screener2') loadScreener();
+  if(v==='trades') loadTrades();
+  if(v==='strats') loadStrats();
+  if(v==='report') loadReport();
+});
+
+// Update capital in refreshAll
+const origRefresh = window.refreshAll;
+window.refreshAll = async function(){
+  if(origRefresh) await origRefresh();
+  try{
+    const m=await(await fetch('/api/market')).json();
+    if(m.capital) document.getElementById('capVal').textContent=IN(m.capital);
+  }catch(e){}
+};
+</script>
+<script>
+const RUPEE = n => '₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const navEl = document.getElementById('nav');
+[['news','📰 News Feed'],['screenerLive','⌕ Live Screener'],['openTrades','📊 Open Trades'],['stratRank','🏆 Strategy Rank'],['day90','📅 90-Day Report']].forEach(([id,label])=>{
+  const b=document.createElement('button'); b.dataset.view=id; b.innerHTML=label; navEl.appendChild(b);
+});
+const capBadge=document.createElement('span'); capBadge.className='badge'; capBadge.innerHTML='CAPITAL <b id="capVal">₹1,00,00,000</b>';
+document.querySelector('.badges').insertBefore(capBadge, document.querySelector('.badges').firstChild);
+
+const mk=(id,inner)=>{const s=document.createElement('section');s.className='view';s.id='view-'+id;s.innerHTML=inner;document.querySelector('.main').appendChild(s);return s;};
+mk('news','<div class="card"><h3>LIVE NEWS · NSE/INDIA</h3><button class="btn" onclick="loadNewsV()">↻ Refresh</button><div id="newsList" style="margin-top:14px"></div></div>');
+mk('screenerLive','<div class="card"><h3>LIVE NSE SCREENER · 30 STOCKS</h3><button class="btn" onclick="loadScrV()">↻ Refresh</button><div id="scrList" style="margin-top:14px"></div></div>');
+mk('openTrades','<div class="card"><div class="ledger-head"><h3>OPEN TRADES</h3><button class="btn primary" onclick="openTradeV()">+ Open Trade</button></div><div id="trList"></div></div>');
+mk('stratRank','<div class="card"><h3>STRATEGY LEADERBOARD · 90 DAYS</h3><button class="btn" onclick="loadStratV()">↻ Refresh</button><div id="stratList" style="margin-top:14px"></div></div>');
+mk('day90','<div class="card"><h3>90-DAY PERFORMANCE REPORT</h3><button class="btn" onclick="loadRepV()">↻ Refresh</button><div id="repBody" style="margin-top:14px"></div></div>');
+
+async function loadNewsV(){const el=document.getElementById('newsList');el.innerHTML='<div class="empty">Loading…</div>';
+ try{const r=await(await fetch('/api/news')).json(); if(!r.ok)return el.innerHTML='<div class="empty">Failed: '+r.error+'</div>';
+  el.innerHTML=r.items.map(i=>`<div style="padding:10px;border-bottom:1px solid var(--line)"><a href="${i.link}" target="_blank" style="color:var(--cyan);text-decoration:none;font-weight:600">${i.title}</a><div style="font-size:11px;color:var(--muted);margin-top:4px">${i.source} · ${new Date(i.pubDate).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</div></div>`).join('');
+ }catch(e){el.innerHTML='<div class="empty">Error: '+e.message+'</div>';}}
+
+async function loadScrV(){const el=document.getElementById('scrList');el.innerHTML='<div class="empty">Loading live quotes…</div>';
+ try{const r=await(await fetch('/api/screener')).json(); if(!r.ok)return el.innerHTML='<div class="empty">'+r.error+'</div>';
+  el.innerHTML='<table><tr><th>#</th><th>SYMBOL</th><th>LTP</th><th>CHG%</th><th>VOL</th><th>SIGNAL</th><th>SCORE</th><th></th></tr>'+
+   r.items.map((s,i)=>`<tr><td>${i+1}</td><td><b>${s.symbol}</b></td><td>${s.ltp.toFixed(2)}</td><td style="color:${s.dayPct>0?'var(--green)':'var(--red)'}">${s.dayPct}%</td><td>${(s.volume/1000).toFixed(0)}K</td><td style="color:${s.signal.includes('BUY')?'var(--green)':s.signal.includes('SELL')?'var(--red)':'var(--amber)'}">${s.signal}</td><td><b>${s.score}</b></td><td><button class="btn" style="padding:4px 8px;font-size:10px" onclick="openTradeV('${s.symbol}',${s.ltp})">Trade</button></td></tr>`).join('')+'</table>';
+ }catch(e){el.innerHTML='<div class="empty">Error: '+e.message+'</div>';}}
+
+function openTradeV(sym,ltp){const s=prompt('Symbol:',sym||'RELIANCE');if(!s)return;
+ const seg=prompt('Segment (intraday/swing/options):','intraday');if(!seg)return;
+ const side=prompt('Side (BUY/SELL):','BUY');if(!side)return;
+ const qty=+prompt('Quantity:','10');if(!qty)return;
+ const price=+prompt('Entry price:',ltp||'2950');if(!price)return;
+ const strat=prompt('Strategy name (e.g. MOM-1, NEWS-PLAY, BREAKOUT):','Manual');
+ (async()=>{const r=await(await fetch('/api/trades',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol:s.toUpperCase(),seg,side,qty,entry_price:price,strategy:strat})})).json();
+  alert(r.ok?'✓ Trade opened (ID '+r.id+')':'✖ '+r.error); loadTradesV(); loadCapV();})();}
+
+async function loadTradesV(){const el=document.getElementById('trList');
+ const t=await(await fetch('/api/trades')).json();const open=t.filter(x=>x.status==='OPEN');
+ if(!open.length)return el.innerHTML='<div class="empty">No open trades.</div>';
+ el.innerHTML='<table><tr><th>ID</th><th>OPENED</th><th>SYMBOL</th><th>SEG</th><th>SIDE</th><th>QTY</th><th>ENTRY</th><th>STRATEGY</th><th></th></tr>'+
+  open.map(x=>`<tr><td>#${x.id}</td><td>${new Date(x.opened_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</td><td><b>${x.symbol}</b></td><td>${x.seg}</td><td style="color:${x.side==='BUY'?'var(--green)':'var(--red)'}">${x.side}</td><td>${x.qty}</td><td>${RUPEE(x.entry_price)}</td><td>${x.strategy}</td><td><button class="btn" style="padding:4px 8px;font-size:10px" onclick="exitTradeV(${x.id},${x.entry_price})">Exit</button></td></tr>`).join('')+'</table>';}
+
+async function exitTradeV(id,entry){const p=+prompt('Exit price for #'+id+' (entry ₹'+entry+'):','');if(!p)return;
+ const r=await(await fetch('/api/trades/'+id+'/exit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({exit_price:p})})).json();
+ alert(r.ok?(`Trade ${r.status}\nP&L: ${RUPEE(r.pnl)}\nCapital: ${RUPEE(r.newCapital)}`):'✖ '+r.error); loadTradesV(); loadCapV();}
+
+async function loadStratV(){const el=document.getElementById('stratList');el.innerHTML='<div class="empty">Loading…</div>';
+ const r=await(await fetch('/api/strategies/rank')).json();
+ if(!r.strategies.length)return el.innerHTML='<div class="empty">No closed trades in 90 days yet. Open + exit trades to rank strategies.</div>';
+ el.innerHTML='<table><tr><th>#</th><th>STRATEGY</th><th>TRADES</th><th>W/L</th><th>WIN%</th><th>TOTAL P&L</th><th>SCORE</th></tr>'+
+  r.strategies.map((s,i)=>`<tr><td><b style="color:${i<3?'var(--amber)':'var(--text)'}">#${i+1}</b></td><td><b>${s.strategy}</b></td><td>${s.total}</td><td>${s.wins}/${s.losses}</td><td>${s.winRate}%</td><td style="color:${s.total_pnl>=0?'var(--green)':'var(--red)'}">${RUPEE(s.total_pnl)}</td><td><b style="color:var(--cyan)">${s.score}</b></td></tr>`).join('')+'</table>';}
+
+async function loadRepV(){const el=document.getElementById('repBody');el.innerHTML='<div class="empty">Loading…</div>';
+ const r=await(await fetch('/api/report/90day')).json();
+ el.innerHTML=`<div class="mini"><div><label>START CAPITAL</label><b>${RUPEE(r.startingCapital)}</b></div><div><label>CURRENT CAPITAL</label><b>${RUPEE(r.currentCapital)}</b></div><div><label>TOTAL P&L</label><b style="color:${r.totalPnl>=0?'var(--green)':'var(--red)'}">${RUPEE(r.totalPnl)}</b></div><div><label>WIN RATE</label><b>${r.winRate}%</b></div><div><label>WINS/LOSSES</label><b>${r.wins}/${r.losses}</b></div><div><label>OPEN</label><b>${r.open}</b></div></div>`+
+  (r.trades.length?('<h3 style="margin-top:18px">TRADE HISTORY</h3><table><tr><th>DATE</th><th>SYMBOL</th><th>SIDE</th><th>ENTRY</th><th>EXIT</th><th>STRATEGY</th><th>P&L</th><th>STATUS</th></tr>'+r.trades.map(t=>`<tr><td>${new Date(t.opened_at).toLocaleDateString('en-GB')}</td><td><b>${t.symbol}</b></td><td>${t.side}</td><td>${RUPEE(t.entry_price)}</td><td>${t.exit_price?RUPEE(t.exit_price):'—'}</td><td>${t.strategy}</td><td style="color:${(t.pnl||0)>=0?'var(--green)':'var(--red)'}">${t.pnl?RUPEE(t.pnl):'—'}</td><td>${t.status}</td></tr>`).join('')+'</table>'):'<div class="empty">No trades in last 90 days.</div>');}
+
+async function loadCapV(){try{const m=await(await fetch('/api/market')).json();
+ if(m.capital){CFG.capital=m.capital; document.getElementById('capVal').textContent=RUPEE(m.capital); render();}
+}catch(e){}}
+setInterval(loadCapV,5000); loadCapV();
+
+navEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ const v=b.dataset.view;
+ if(v==='news')loadNewsV(); if(v==='screenerLive')loadScrV(); if(v==='openTrades')loadTradesV(); if(v==='stratRank')loadStratV(); if(v==='day90')loadRepV();});
+</script>
+<script>
+/* ---------- v9.3: 19-Strategy Engine Tab ---------- */
+const navEl = document.getElementById('nav');
+const stratBtn = document.createElement('button');
+stratBtn.dataset.view = 'engine19';
+stratBtn.innerHTML = '🧠 19-Strategy Engine';
+navEl.appendChild(stratBtn);
+
+const engineView = document.createElement('section');
+engineView.className = 'view';
+engineView.id = 'view-engine19';
+engineView.innerHTML = `
+  <div class="card">
+    <h3>🧠 19-STRATEGY ENGINE · PYTHON BACKEND</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+      <button class="btn" onclick="loadEngineStrats()">📋 Strategies</button>
+      <button class="btn" onclick="loadEngineNews()">📰 News</button>
+      <button class="btn" onclick="loadEngineSignals()">⚡ Signals</button>
+    </div>
+    <div id="engineOut" style="margin-top:10px">
+      <div class="empty">Click a button above to query the Python engine.</div>
+    </div>
+  </div>`;
+document.querySelector('.main').appendChild(engineView);
+
+async function loadEngineStrats(){
+  const el = document.getElementById('engineOut');
+  el.innerHTML = '<div class="empty">Loading 19 strategies…</div>';
+  const r = await(await fetch('/api/py/strategies')).json();
+  if(!r.ok) return el.innerHTML = '<div class="empty">Error: '+r.error+'</div>';
+  el.innerHTML = '<table><tr><th>#</th><th>CODE</th><th>BUCKET</th><th>LABEL</th><th>MIN RVOL</th></tr>'+
+    r.strategies.map((s,i)=>`<tr><td>${i+1}</td><td><b>${s.code}</b></td><td>${s.bucket}</td><td>${s.label}</td><td>${s.min_rvol}x</td></tr>`).join('')+'</table>';
+}
+
+async function loadEngineNews(){
+  const el = document.getElementById('engineOut');
+  el.innerHTML = '<div class="empty">Fetching NSE news…</div>';
+  const r = await(await fetch('/api/py/news')).json();
+  if(!r.ok) return el.innerHTML = '<div class="empty">Error: '+r.error+'</div>';
+  if(!r.items.length) return el.innerHTML = '<div class="empty">No news items.</div>';
+  el.innerHTML = r.items.map(i=>`<div style="padding:10px;border-bottom:1px solid var(--line)">
+    <div style="font-weight:600;color:var(--cyan)">${i.headline}</div>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px">
+      <span style="color:${i.sentiment==='BULLISH'?'var(--green)':i.sentiment==='BEARISH'?'var(--red)':'var(--amber)'}">[${i.sentiment}]</span>
+      · ${i.symbol} · ${i.publisher} · ${new Date(i.published).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}
+    </div>
+  </div>`).join('');
+}
+
+async function loadEngineSignals(){
+  const el = document.getElementById('engineOut');
+  el.innerHTML = '<div class="empty">Checking for live signals…</div>';
+  const r = await(await fetch('/api/py/signals')).json();
+  el.innerHTML = '<div class="card" style="background:var(--panel);padding:14px;margin-top:10px">'+
+    '<b>Status:</b> '+r.note+'<br><b>Bucket:</b> '+(r.bucket||'all')+' · <b>Min score:</b> '+r.min_score+
+    '<br><br><i>To populate live signals, feed OHLCV arrays from Zerodha into <code>engine.scan_equity()</code> in the Python backend.</i></div>';
+}
+
+// Wire nav click
+navEl.addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.view === 'engine19'){
+    document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    engineView.classList.add('active');
+    loadEngineStrats();
+  }
+});
+</script>
