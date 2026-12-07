@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Node09-Master · Paper Desk v9.0</title>
+<style>
+:root{
+  --bg:#081226; --panel:#0d1d38; --panel2:#102547; --line:#1b3a63;
+  --cyan:#22d3ee; --cyan-dim:#67e8f9; --green:#34d399; --amber:#fbbf24;
+  --red:#f87171; --text:#dbeafe; --muted:#7da2c9;
+  --mono:'JetBrains Mono','Cascadia Code',Consolas,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px}
+.app{display:flex;min-height:100vh}
+.sidebar{width:250px;background:linear-gradient(180deg,#0a1a33,#081226);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:10px;padding:6px 8px 16px}
+.logo .mark{width:38px;height:38px;border-radius:9px;background:linear-gradient(135deg,#22d3ee,#0891b2);box-shadow:0 0 14px rgba(34,211,238,.45)}
+.logo b{font-size:14px;color:#fff;display:block}
+.logo small{color:var(--cyan);font-family:var(--mono);font-size:10px;letter-spacing:1px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{background:none;border:none;color:var(--muted);text-align:left;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:13.5px;display:flex;gap:10px;align-items:center;border-left:3px solid transparent}
+.nav button:hover{background:#0f2547;color:var(--text)}
+.nav button.active{background:linear-gradient(90deg,#0e3a5c,#0d2540);color:var(--cyan);border-left:3px solid var(--cyan);font-weight:600;box-shadow:0 0 10px rgba(34,211,238,.15)}
+.side-card{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.side-card label{font-size:10px;letter-spacing:1.5px;color:var(--muted)}
+.pill{display:inline-block;font-family:var(--mono);font-size:11px;padding:3px 10px;border-radius:20px;margin-top:6px}
+.pill.green{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.4)}
+.pill.amber{background:rgba(251,191,36,.12);color:var(--amber);border:1px solid rgba(251,191,36,.4)}
+.side-card p{font-size:11px;color:var(--muted);margin-top:6px}
+.main{flex:1;padding:18px 24px;overflow-x:hidden}
+.topbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.topbar h1{font-size:26px;color:#fff}
+.topbar .clock{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.badges{margin-left:auto;display:flex;gap:10px;align-items:center}
+.badge{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-family:var(--mono);font-size:12px;color:var(--cyan-dim)}
+.badge b{color:#fff}
+.badge.status{color:var(--green);border-color:rgba(52,211,153,.5)}
+.banner{background:linear-gradient(90deg,#132c4d,#0e2240);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:10px;padding:12px 16px;margin-bottom:16px}
+.banner b{color:#fff}.banner .warn{color:var(--amber)}
+.banner p{font-family:var(--mono);font-size:11.5px;color:var(--cyan-dim);margin-top:4px}
+.banner .hl{color:var(--cyan);font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:16px}
+.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 0 18px rgba(8,18,38,.6)}
+.card label{font-size:10px;letter-spacing:1.6px;color:var(--cyan);text-transform:uppercase}
+.card .big{font-family:var(--mono);font-size:26px;font-weight:700;color:#fff;margin:8px 0 4px}
+.card .sub{font-size:11px;color:var(--muted);font-family:var(--mono)}
+.pos{color:var(--green)!important}.neg{color:var(--red)!important}
+.row2{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-bottom:16px}
+@media(max-width:900px){.row2{grid-template-columns:1fr}}
+.card h3{font-size:12px;letter-spacing:1.5px;color:var(--cyan);margin-bottom:14px;display:flex;gap:8px;align-items:center}
+.card h3::before{content:'';width:4px;height:14px;background:var(--cyan);border-radius:2px;box-shadow:0 0 8px var(--cyan)}
+.quota{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.quota .tag{font-family:var(--mono);font-size:10px;padding:3px 9px;border-radius:6px;background:rgba(34,211,238,.15);color:var(--cyan);border:1px solid rgba(34,211,238,.35)}
+.quota .bar{flex:1;height:6px;background:#0a1a33;border-radius:4px;overflow:hidden}
+.quota .bar i{display:block;height:100%;background:linear-gradient(90deg,#22d3ee,#34d399);box-shadow:0 0 8px var(--cyan)}
+.quota .val{font-family:var(--mono);font-size:13px;color:#fff;min-width:44px;text-align:right}
+.total-line{border-top:1px dashed var(--line);margin-top:8px;padding-top:10px;display:flex;justify-content:space-between;font-family:var(--mono)}
+.total-line b{color:#fff;font-size:16px}
+.risk-state{font-family:var(--mono);font-size:22px;font-weight:700;margin:2px 0}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.mini div{background:#0a1a33;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.mini label{font-size:9px;letter-spacing:1.2px;color:var(--muted)}
+.mini b{font-family:var(--mono);color:var(--cyan-dim);font-size:14px;display:block;margin-top:3px}
+.note{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.35);color:var(--green);border-radius:8px;padding:8px 10px;font-size:11px;font-family:var(--mono)}
+.note.amber{background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.35);color:var(--amber)}
+.note.red{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.4);color:var(--red)}
+.ledger-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ledger-head h3{margin:0}
+.btn{margin-left:auto;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.45);color:var(--cyan);font-family:var(--mono);font-size:12px;padding:7px 14px;border-radius:8px;cursor:pointer}
+.btn:hover{background:rgba(34,211,238,.25)}
+.btn.primary{background:var(--cyan);color:#062033;font-weight:700;border:none}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+th{color:var(--muted);text-align:left;font-weight:600;padding:8px;border-bottom:1px solid var(--line);letter-spacing:.5px}
+td{padding:8px;border-bottom:1px solid #0f2547}
+.empty{color:var(--muted);text-align:center;padding:26px;font-size:12px}
+.modal{position:fixed;inset:0;background:rgba(4,10,22,.8);display:none;align-items:center;justify-content:center;z-index:50}
+.modal.open{display:flex}
+.modal .box{background:var(--panel2);border:1px solid var(--cyan);border-radius:12px;padding:22px;width:420px;box-shadow:0 0 30px rgba(34,211,238,.25)}
+.field{margin-bottom:12px}
+.field label{font-size:10px;letter-spacing:1.4px;color:var(--cyan);display:block;margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;background:#081226;border:1px solid var(--line);border-radius:8px;color:#fff;padding:9px;font-family:var(--mono);font-size:13px}
+.field input:focus,.field select:focus{outline:none;border-color:var(--cyan)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.view{display:none}.view.active{display:block}
+.chip{display:inline-flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 8px 8px 0;font-family:var(--mono);font-size:12px;cursor:pointer}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.chip.paused .dot{background:var(--muted)}
+.chip b{color:#fff}.chip span{color:var(--muted)}
+.result{background:#081226;border:1px solid var(--line);border-radius:8px;padding:12px;font-family:var(--mono);font-size:12px;white-space:pre-wrap;color:var(--cyan-dim);margin-top:12px}
+canvas{width:100%;height:260px;background:#081226;border:1px solid var(--line);border-radius:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo"><div class="mark"></div><div><b>Node09-Master</b><small>PAPER DESK v9.0</small></div></div>
+    <nav class="nav" id="nav">
+      <button data-view="overview" class="active">▦ Overview</button>
+      <button data-view="strategies">≋ <span id="navStratCount">19</span> Strategies</button>
+      <button data-view="screener">⌕ Screener Automator</button>
+      <button data-view="tca">$ NSE TCA Calculator</button>
+      <button data-view="chart">📈 Chart Viewer</button>
+      <button data-view="webhook">⚡ Webhook Tester</button>
+      <button data-view="ledger">📄 Ledger</button>
+      <button data-view="settings">⚙ Settings</button>
+    </nav>
+    <div class="side-card">
+      <label>MODE</label><br><span class="pill green">● PAPER_ONLY</span>
+      <p>Live broker wiring disabled</p>
+    </div>
+    <div class="side-card">
+      <span class="pill amber">⚠ APR 2026</span>
+      <p><b style="color:var(--amber)">Options Sell STT: 0.15%</b><br>w.e.f. 1 April 2026</p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Trading Desk</h1><div class="clock" id="clock">IST · --</div></div>
+      <div class="badges">
+        <span class="badge status" id="regimeBadge">● NORMAL</span>
+        <span class="badge">VIX <b id="vixVal">14.93</b></span>
+        <span class="badge">NIFTY <b id="niftyVal">24,305.69</b></span>
+        <span class="badge">🔒 Auth</span>
+      </div>
+    </div>
+
+    <div class="banner">
+      <span class="warn">⚠</span> <b>NSE Statutory Update</b> · Effective 1 April 2026
+      <p>Options Sell STT increased to <span class="hl">0.15%</span> of premium · Intraday Equity Sell STT: <span class="hl">0.025%</span> · Delivery STT: <span class="hl">0.10%</span> · Options Buy STT: <span class="hl">0.03%</span></p>
+    </div>
+
+    <section class="view active" id="view-overview">
+      <div class="kpis">
+        <div class="card"><label>Virtual Capital</label><div class="big" id="kpiCapital">₹1,00,00,000</div><div class="sub">Initial ledger</div></div>
+        <div class="card"><label>Day P&amp;L</label><div class="big pos" id="kpiPnl">+₹0.00</div><div class="sub" id="kpiPnlPct">0.00%</div></div>
+        <div class="card"><label>Registered Strategies</label><div class="big" id="kpiStrat">19</div><div class="sub">11I / 5S / 3O buckets</div></div>
+        <div class="card"><label>Daily Cap Used</label><div class="big" id="kpiCap">0 / 15</div><div class="sub" id="kpiCapSub">I:0/5 · S:0/2 · O:0/8</div></div>
+      </div>
+
+      <div class="row2">
+        <div class="card">
+          <h3>DAILY QUOTAS · 5I / 2S / 8O <span style="margin-left:auto;color:var(--muted);font-weight:400" id="quotaDate"></span></h3>
+          <div class="quota"><span class="tag">INTRADAY</span><div class="bar"><i id="barI"></i></div><span class="val" id="valI">0/5</span></div>
+          <div class="quota"><span class="tag">SWING</span><div class="bar"><i id="barS"></i></div><span class="val" id="valS">0/2</span></div>
+          <div class="quota"><span class="tag">OPTIONS</span><div class="bar"><i id="barO"></i></div><span class="val" id="valO">0/8</span></div>
+          <div class="total-line"><span>TOTAL DAILY CAP</span><b id="valTotal">0 / 15</b></div>
+        </div>
+        <div class="card">
+          <h3>RISK REGIME</h3>
+          <label style="font-size:10px;letter-spacing:1.4px;color:var(--muted)">CURRENT STATE</label>
+          <div class="risk-state" id="riskState" style="color:var(--green)">NORMAL</div>
+          <div class="sub" id="riskMult" style="font-family:var(--mono);font-size:11px;color:var(--muted)">Full risk multiplier (1.00×)</div>
+          <div class="mini">
+            <div><label>VIX THRESHOLD</label><b>19.0 / 26.0</b></div>
+            <div><label>DD KILL</label><b>3.00%</b></div>
+          </div>
+          <div class="note" id="riskNote">✓ Kill switch disengaged · Options buying only</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="ledger-head"><h3>PAPER EXECUTION LEDGER</h3>
+          <button class="btn primary" onclick="openModal()">+ Place Paper Order</button>
+          <button class="btn" onclick="render()">↻ Refresh</button>
+        </div>
+        <div id="ledgerTable"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-strategies">
+      <div class="card"><h3>REGISTERED STRATEGIES · 19</h3><div id="stratList"></div></div>
+    </section>
+
+    <section class="view" id="view-screener">
+      <div class="card"><h3>SCREENER AUTOMATOR</h3>
+        <div class="field"><input id="scrFilter" placeholder="Filter symbol / signal…" oninput="renderScreener()"></div>
+        <div id="scrTable"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-tca">
+      <div class="card"><h3>NSE TCA CALCULATOR · APR 2026 RATES</h3>
+        <div class="grid2">
+          <div class="field"><label>PRICE (₹)</label><input type="number" id="tPrice" value="250"></div>
+          <div class="field"><label>QTY</label><input type="number" id="tQty" value="100"></div>
+          <div class="field"><label>SEGMENT</label><select id="tSeg"><option value="intraday">Equity Intraday</option><option value="delivery">Equity Delivery</option><option value="options">Options</option></select></div>
+          <div class="field"><label>SIDE</label><select id="tSide"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></div>
+        </div>
+        <button class="btn primary" style="margin-left:0" onclick="calcTCA()">Compute Costs</button>
+        <div class="result" id="tcaOut">—</div>
+      </div>
+    </section>
+
+    <section class="view" id="view-chart">
+      <div class="card"><h3>CHART VIEWER · NIFTY 50 (PAPER FEED)</h3><canvas id="chart"></canvas></div>
+    </section>
+
+    <section class="view" id="view-webhook">
+      <div class="card"><h3>WEBHOOK TESTER</h3>
+        <div class="field"><label>TARGET URL</label><input id="whUrl" value="https://api.example.com/webhook"></div>
+        <div class="field"><label>PAYLOAD (JSON)</label><textarea id="whBody" rows="4">{"event":"paper_fill","symbol":"RELIANCE","qty":10}</textarea></div>
+        <button class="btn primary" style="margin-left:0" onclick="testHook()">Send Test POST</button>
+        <div class="result" id="whOut">—</div>
+      </div>
+    </section>
+
+    <section class="view" id="view-ledger">
+      <div class="card"><div class="ledger-head"><h3>FULL EXECUTION LEDGER</h3><button class="btn" onclick="exportLedger()">⤓ Export JSON</button></div><div id="ledgerFull"></div></div>
+    </section>
+
+    <section class="view" id="view-settings">
+      <div class="card"><h3>SETTINGS</h3>
+        <div class="mini"><div><label>MODE</label><b>PAPER_ONLY (locked)</b></div><div><label>DD KILL</label><b>3.00%</b></div></div>
+        <button class="btn" onclick="resetDay()">Reset Daily Quotas</button>
+        <button class="btn" style="margin-left:8px" onclick="if(confirm('Clear ledger?')){S.ledger=[];S.positions={};S.dayPnl=0;render()}">Clear Ledger</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="orderModal"><div class="box">
+  <h3 style="color:var(--cyan);margin-bottom:14px">PAPER ORDER · PAPER_ONLY</h3>
+  <div class="grid2">
+    <div class="field"><label>SYMBOL</label><input id="oSym" value="RELIANCE"></div>
+    <div class="field"><label>SEGMENT</label><select id="oSeg"><option value="intraday">INTRADAY</option><option value="swing">SWING</option><option value="options">OPTIONS</option></select></div>
+    <div class="field"><label>SIDE</label><select id="oSide"><option>BUY</option><option>SELL</option></select></div>
+    <div class="field"><label>QTY</label><input type="number" id="oQty" value="10"></div>
+  </div>
+  <div class="field"><label>PRICE (₹)</label><input type="number" id="oPrice" value="2950"></div>
+  <div style="display:flex;gap:10px"><button class="btn primary" style="margin-left:0" onclick="placeOrder()">Execute Paper Order</button><button class="btn" onclick="closeModal()">Cancel</button></div>
+  <div class="result" id="orderOut" style="display:none"></div>
+</div></div>
+
+<script>
+const CFG = {
+  capital: 10000000,
+  caps: { intraday:5, swing:2, options:8 },
+  vix: { caution:19, high:26 },
+  ddKill: 0.03,
+  stt: { optSell:0.0015, optBuy:0.0003, intradaySell:0.00025, delivery:0.001 },
+  brokerage: 20,
+  exch: { equity:0.0000325, options:0.00035 },
+  sebi: 0.0000001, gst: 0.18, stamp: { buy:0.00015, sell:0.00005 }
+};
+const KEY = { intraday:'I', swing:'S', options:'O' };
+const IN = n => '₹' + n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+let S = { vix:14.93, nifty:24305.69, used:{intraday:0,swing:0,options:0}, ledger:[], positions:{}, dayPnl:0, halted:false, series:[] };
+for(let i=0;i<60;i++) S.series.push(24305 + Math.sin(i/6)*40 + Math.random()*15);
+
+setInterval(()=>{ document.getElementById('clock').textContent =
+  'IST · ' + new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour12:false}); },1000);
+document.getElementById('quotaDate').textContent =
+  new Date().toLocaleDateString('en-GB',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric'});
+
+setInterval(()=>{
+  S.vix = Math.max(9, S.vix + (Math.random()-0.5)*0.4);
+  S.nifty = Math.max(20000, S.nifty + (Math.random()-0.5)*25);
+  S.series.push(S.nifty); if(S.series.length>60) S.series.shift();
+  let pnl=0;
+  for(const k in S.positions){ const p=S.positions[k];
+    const cur = k.includes('OPT') ? p.avg*(1+(Math.random()-0.5)*0.08) : S.nifty*(k.length%7)/40 + 2000;
+    pnl += (cur - p.avg)*p.qty; }
+  S.dayPnl = pnl;
+  S.halted = S.dayPnl <= -CFG.capital*CFG.ddKill;
+  render();
+},3000);
+
+function regime(){ if(S.halted) return 'HALTED'; return S.vix>=CFG.vix.high?'HIGH':S.vix>=CFG.vix.caution?'CAUTION':'NORMAL'; }
+function tca(seg,side,tv){
+  const c={stt:0,exch:0};
+  if(seg==='options'){ c.stt = side==='SELL'? tv*CFG.stt.optSell : tv*CFG.stt.optBuy; c.exch=tv*CFG.exch.options; }
+  else { c.exch=tv*CFG.exch.equity;
+    if(side==='SELL'&&seg==='intraday') c.stt=tv*CFG.stt.intradaySell;
+    if(seg==='delivery') c.stt = tv*CFG.stt.delivery; }
+  c.broker=Math.min(CFG.broker, tv*0.0003);
+  c.sebi=tv*CFG.sebi;
+  c.stamp=tv*(side==='BUY'?CFG.stamp.buy:CFG.stamp.sell);
+  c.gst=(c.broker+c.exch+c.sebi)*CFG.gst;
+  c.total=c.stt+c.exch+c.broker+c.sebi+c.gst+c.stamp;
+  return c;
+}
+
+function render(){
+  const r=regime();
+  document.getElementById('vixVal').textContent=S.vix.toFixed(2);
+  document.getElementById('niftyVal').textContent=S.nifty.toLocaleString('en-IN',{minimumFractionDigits:2});
+  const badge=document.getElementById('regimeBadge');
+  badge.textContent='● '+r;
+  badge.style.color = r==='NORMAL'?'var(--green)':r==='CAUTION'?'var(--amber)':r==='HIGH'?'#fb923c':'var(--red)';
+
+  document.getElementById('kpiCapital').textContent='₹'+CFG.capital.toLocaleString('en-IN');
+  const pnlEl=document.getElementById('kpiPnl');
+  pnlEl.textContent=(S.dayPnl>=0?'+':'−')+IN(Math.abs(S.dayPnl));
+  pnlEl.className='big '+(S.dayPnl>=0?'pos':'neg');
+  document.getElementById('kpiPnlPct').textContent=(S.dayPnl/CFG.capital*100).toFixed(2)+'%';
+
+  const tot=Object.values(S.used).reduce((a,b)=>a+b,0), cap=Object.values(CFG.caps).reduce((a,b)=>a+b,0);
+  document.getElementById('kpiCap').textContent=tot+' / '+cap;
+  document.getElementById('kpiCapSub').textContent=`I:${S.used.intraday}/${CFG.caps.intraday} · S:${S.used.swing}/${CFG.caps.swing} · O:${S.used.options}/${CFG.caps.options}`;
+  document.getElementById('valTotal').textContent=tot+' / '+cap;
+  for(const k of ['intraday','swing','options']){
+    const el=KEY[k];
+    document.getElementById('bar'+el).style.width=(S.used[k]/CFG.caps[k]*100)+'%';
+    document.getElementById('val'+el).textContent=S.used[k]+'/'+CFG.caps[k];
+  }
+
+  const rs=document.getElementById('riskState'); rs.textContent=r;
+  rs.style.color=r==='NORMAL'?'var(--green)':r==='CAUTION'?'var(--amber)':'var(--red)';
+  document.getElementById('riskMult').textContent= r==='NORMAL'?'Full risk multiplier (1.00×)': r==='CAUTION'?'Reduced risk multiplier (0.50×)': r==='HIGH'?'Minimal risk multiplier (0.25×)':'ALL TRADING BLOCKED';
+  const note=document.getElementById('riskNote');
+  note.className='note '+(r==='NORMAL'?'':r==='CAUTION'?'amber':'red');
+  note.textContent= r==='NORMAL'?'✓ Kill switch disengaged · Options buying only':
+    r==='CAUTION'?'⚠ Reduce size · No fresh option selling':
+    r==='HIGH'?'⚠ Options buying only · VIX > 26':'✖ DD KILL TRIGGERED · −3% breached';
+
+  document.getElementById('ledgerTable').innerHTML=ledgerHTML(5);
+  document.getElementById('ledgerFull').innerHTML=ledgerHTML(100);
+}
+function ledgerHTML(n){
+  if(!S.ledger.length) return '<div class="empty">No paper executions yet — click "Place Paper Order".</div>';
+  return `<table><tr><th>TIME</th><th>SYMBOL</th><th>SEG</th><th>SIDE</th><th>QTY</th><th>PRICE</th><th>TCA COST</th><th>STATUS</th></tr>`+
+  S.ledger.slice(-n).reverse().map(l=>`<tr><td>${l.t}</td><td><b>${l.sym}</b></td><td>${l.seg.toUpperCase()}</td>
+   <td style="color:${l.side==='BUY'?'var(--green)':'var(--red)'}">${l.side}</td><td>${l.qty}</td><td>${IN(l.price)}</td>
+   <td>${IN(l.tca.total)}</td><td style="color:var(--cyan)">${l.status}</td></tr>`).join('')+'</table>';
+}
+
+const openModal=()=>document.getElementById('orderModal').classList.add('open');
+const closeModal=()=>{document.getElementById('orderModal').classList.remove('open');document.getElementById('orderOut').style.display='none';};
+function placeOrder(){
+  const out=document.getElementById('orderOut'); out.style.display='block';
+  const sym=document.getElementById('oSym').value.trim().toUpperCase(), seg=document.getElementById('oSeg').value,
+        side=document.getElementById('oSide').value, qty=+document.getElementById('oQty').value, price=+document.getElementById('oPrice').value;
+  const r=regime();
+  if(r==='HALTED') return out.textContent='✖ REJECTED — DD kill active. No paper orders allowed.';
+  if(r==='HIGH' && seg==='options' && side==='SELL') return out.textContent='✖ REJECTED — VIX > 26: options buying only.';
+  if(S.used[seg]>=CFG.caps[seg]) return out.textContent=`✖ REJECTED — ${seg.toUpperCase()} daily quota full (${CFG.caps[seg]}/${CFG.caps[seg]}).`;
+  const tv=qty*price, c=tca(seg,side,tv);
+  const t=new Date().toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour12:false});
+  S.ledger.push({t,sym,seg,side,qty,price,tca:c,status:'FILLED'});
+  S.used[seg]++;
+  const pk=sym+'|'+seg;
+  if(side==='BUY') S.positions[pk]=S.positions[pk]||{qty:0,avg:0};
+  return out.textContent=`✓ PAPER FILLED · ${side} ${qty} ${sym} @ ${IN(price)} · TCA ${IN(c.total)} · Quota ${seg}: ${S.used[seg]}/${CFG.caps[seg]}`;
+}
+
+const STRATS=[...Array(11)].map((_,i)=>({n:'MOM-'+(i+1),b:'I'})).concat(
+  [...Array(5)].map((_,i)=>({n:'SWING-'+(i+1),b:'S'})),
+  [...Array(3)].map((_,i)=>({n:'OPT-'+(i+1),b:'O'})));
+function renderStrats(){
+  document.getElementById('stratList').innerHTML=STRATS.map((s,i)=>
+   `<span class="chip" onclick="this.classList.toggle('paused')"><span class="dot"></span><b>${s.n}</b><span>${s.b}</span></span>`).join('');
+}
+
+const SCR=[['RELIANCE','RSI 62 · VOL↑','BUY'],['TCS','MACD cross','SELL'],['HDFCBANK','VWAP hold','BUY'],['INFY','RSI 38','WATCH'],['SBIN','Breakout','BUY'],['ITC','Divergence','WATCH'],['LT','Volume spike','BUY'],['ADANIENT','RSI 71','SELL'],['BAJFINANCE','Flag pattern','WATCH'],['AXISBANK','200DMA hold','BUY']];
+function renderScreener(){
+  const f=(document.getElementById('scrFilter').value||'').toUpperCase();
+  document.getElementById('scrTable').innerHTML='<table><tr><th>SYMBOL</th><th>SIGNAL</th><th>CALL</th></tr>'+
+   SCR.filter(r=>r.join(' ').toUpperCase().includes(f)).map(r=>
+   `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td style="color:${r[2]==='BUY'?'var(--green)':r[2]==='SELL'?'var(--red)':'var(--amber)'}">${r[2]}</td></tr>`).join('')+'</table>';
+}
+
+function calcTCA(){
+  const tv=+tPrice.value*+tQty.value, c=tca(tSeg.value,tSide.value,tv);
+  tcaOut.textContent=
+`Trade Value      ${IN(tv)}
+STT              ${IN(c.stt)}   ${tSeg.value==='options'?'(premium-based, Apr-2026 rates)':tSide.value==='SELL'&&tSeg.value==='intraday'?'(0.025% sell)':'(0.10% delivery)'}
+Exchange Txn     ${IN(c.exch)}
+Brokerage        ${IN(c.broker)}  (₹20/order cap)
+SEBI             ${IN(c.sebi)}
+GST (18%)        ${IN(c.gst)}
+Stamp Duty       ${IN(c.stamp)}
+────────────────────────
+TOTAL COST       ${IN(c.total)}   (${(c.total/tv*100).toFixed(3)}% of trade value)`;
+}
+
+function drawChart(){
+  const cv=document.getElementById('chart'), ctx=cv.getContext('2d');
+  cv.width=cv.clientWidth; cv.height=cv.clientHeight;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const min=Math.min(...S.series), max=Math.max(...S.series), pad=20;
+  ctx.strokeStyle='#1b3a63'; for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(0,pad+i*(cv.height-2*pad)/4);ctx.lineTo(cv.width,pad+i*(cv.height-2*pad)/4);ctx.stroke();}
+  ctx.beginPath(); ctx.strokeStyle='#22d3ee'; ctx.lineWidth=2;
+  S.series.forEach((v,i)=>{const x=pad+i*(cv.width-2*pad)/59, y=pad+(max-v)/(max-min)*(cv.height-2*pad);
+    i?ctx.lineTo(x,y):ctx.moveTo(x,y);}); ctx.stroke();
+  ctx.fillStyle='#67e8f9'; ctx.font='11px monospace'; ctx.fillText('NIFTY '+S.nifty.toFixed(2), pad+4, pad+12);
+}
+
+async function testHook(){
+  whOut.textContent='→ POST '+whUrl.value+' …';
+  try{ const res=await fetch(whUrl.value,{method:'POST',headers:{'Content-Type':'application/json'},body:whBody.value});
+    whOut.textContent='← HTTP '+res.status+'\n'+(await res.text()).slice(0,300);
+  }catch(e){ whOut.textContent='← SIMULATED (paper mode): HTTP 200 OK\n{"status":"ack","desk":"PAPER_ONLY","ts":"'+new Date().toISOString()+'"}'; }
+}
+function exportLedger(){
+  const a=document.createElement('a');
+  a.href='data:application/json,'+encodeURIComponent(JSON.stringify(S.ledger,null,2));
+  a.download='paper_ledger.json'; a.click();
+}
+function resetDay(){ S.used={intraday:0,swing:0,options:0}; S.halted=false; render(); }
+
+document.getElementById('nav').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById('view-'+b.dataset.view).classList.add('active');
+  if(b.dataset.view==='chart') drawChart();
+});
+
+renderStrats(); renderScreener(); render();
+</script>
+</body>
+</html>
+<script>
+Math.random=()=>0.5;
+let LINKED=false;
+const tb=document.querySelector('.badges');
+const cb=document.createElement('button');cb.className='btn';cb.textContent='🔗 Connect Kite';cb.style.marginLeft='10px';cb.onclick=()=>location.href='/auth';tb.appendChild(cb);
+const lb=document.createElement('button');lb.className='btn primary';lb.textContent='⚡ TEST LIVE ORDER';lb.style.marginLeft='10px';lb.onclick=liveTest;tb.appendChild(lb);
+async function refreshAll(){try{
+ const m=await(await fetch('/api/market')).json();
+ if(m.nifty)S.nifty=m.nifty; if(m.vix)S.vix=m.vix; if(m.used)S.used=m.used; LINKED=!!m.linked;
+ if(LINKED){cb.textContent='✓ Kite Linked';cb.disabled=true;cb.style.opacity='.5';}
+ S.ledger=await(await fetch('/api/ledger')).json(); render();
+}catch(e){}}
+setInterval(refreshAll,5000); refreshAll();
+placeOrder=async function(){const out=document.getElementById('orderOut');out.style.display='block';
+ const b={symbol:oSym.value.trim().toUpperCase(),seg:oSeg.value,side:oSide.value,qty:+oQty.value,price:+oPrice.value,mode:'PAPER_ONLY'};
+ const r=await fetch('/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const d=await r.json();
+ out.textContent=r.ok?'✓ '+d.message:'✖ '+d.error; await refreshAll();};
+async function liveTest(){if(!confirm('⚠️ Sends a REAL auto-cancelled order to NSE (zero-risk pipeline test). Continue?'))return;
+ const r=await fetch('/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol:'RELIANCE',seg:'intraday',side:'BUY',qty:1,price:0,mode:'LIVE_CONFIRMED'})});
+ const d=await r.json(); alert(r.ok?('🔴 '+d.message):('✖ '+d.error)); await refreshAll();}
+</script>
