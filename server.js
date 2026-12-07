@@ -26,7 +26,7 @@ function tg(msg, chatId){
   fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`,{
     method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({chat_id:cid,text:msg,parse_mode:'HTML',disable_web_page_preview:true})
-  }).catch(e=>console.log('TG fail:',e.message));
+  }).catch(()=>{setTimeout(()=>tg(msg),1500);});
 }
 
 async function botPoll(){
@@ -479,3 +479,35 @@ app.get('/api/py/signals', (q,res) => {
   pyFetch(`/api/signals?bucket=${bucket}&min_score=${minScore}`).then(d => res.json(d));
 });
 console.log('🧠 Python 19-strategy bridge wired to ' + PY_API);
+
+/* ---------- v9.3: OHLCV Data Dump for Python Engine ---------- */
+const fs = require('fs');
+app.get('/api/dump/ohlcv', async(_q,res)=>{
+  if(!userAccessToken) return res.json({ok:false,error:'Not linked'});
+  try{
+    kite.setAccessToken(userAccessToken);
+    const symbols = ['RELIANCE','TCS','HDFCBANK','INFY','SBIN','ITC','LT','BAJFINANCE','TATAMOTORS','TATASTEEL'];
+    const out = {};
+    for(const sym of symbols){
+      try{
+        const hist = await kite.getHistoricalData(
+          kite.ltp(`NSE:${sym}`)[`NSE:${sym}`].instrument_token,
+          '5minute',
+          new Date(Date.now()-3*86400000),
+          new Date()
+        );
+        out[sym] = {
+          open: hist.map(c=>c.open),
+          high: hist.map(c=>c.high),
+          low: hist.map(c=>c.low),
+          close: hist.map(c=>c.close),
+          volume: hist.map(c=>c.volume),
+          prev_close: hist[0]?.open || 0
+        };
+      }catch(e){ out[sym] = {error:e.message}; }
+    }
+    fs.writeFileSync('ohlcv_dump.json', JSON.stringify(out));
+    res.json({ok:true, symbols:Object.keys(out).length, file:'ohlcv_dump.json'});
+  }catch(e){ res.json({ok:false,error:e.message}); }
+});
+console.log('📊 OHLCV dump endpoint ready at /api/dump/ohlcv');
